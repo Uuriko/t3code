@@ -273,9 +273,8 @@ const make = Effect.gen(function* () {
             Effect.flatMap(() => threads.getThreadRecords(threadId, ["runs"])),
             Effect.map(
               (records) =>
-                records.runs.find(
-                  (run) => run.userMessageId === MessageId.make(`${threadId}:continue`),
-                )?.id ?? null,
+                records.runs.find((run) => run.userMessageId === threadMoveMessageId(threadId))
+                  ?.id ?? null,
             ),
             Effect.mapError(
               (cause) =>
