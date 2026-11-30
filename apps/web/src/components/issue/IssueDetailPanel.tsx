@@ -1,3 +1,5 @@
+import { useLiveRefresh } from "~/hooks/useLiveRefresh";
+import { ROOM_TRACKER } from "@t3tools/contracts";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { issueEventSentence, issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
@@ -454,7 +456,14 @@ export function IssueDetailPanel({
   const registry = useContext(RegistryContext);
   const [pager] = useState(() => createIssueCommentPager(detailAtom));
   const { comments, nextCursor, loadingOlder, canLoadOlder } = useAtomValue(pager.view);
-  const detail = detailQuery.data;
+  const privateRoom = reference.tracker === ROOM_TRACKER;
+  useLiveRefresh(detailQuery.refresh, {
+    enabled: privateRoom,
+    intervalMs: 10_000,
+    key: JSON.stringify(["room-issue", environmentId, reference]),
+  });
+  const detail =
+    privateRoom && (!detailQuery.isSuccess || detailQuery.isPending) ? null : detailQuery.data;
   const canWrite = useAtomValue(issueEnvironment.comment.permissionAtom(environmentId));
   const projects = useProjects();
   const cwd =
@@ -505,7 +514,7 @@ export function IssueDetailPanel({
         />
       );
     }
-    return <IssueDetailGhost seed={listEntry} />;
+    return <IssueDetailGhost seed={privateRoom ? null : listEntry} />;
   }
 
   const timeline: ReadonlyArray<TimelineItem> = [

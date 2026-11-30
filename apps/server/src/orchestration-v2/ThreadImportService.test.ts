@@ -165,3 +165,54 @@ it.effect("a continuation failure still confirms the imported thread", () =>
     }).pipe(Effect.provide(layerFor(dispatched, true)));
   }),
 );
+
+it.effect("a Room Host transcript is refused before checkout, history, or continuation", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const workspace = Effect.die("private bundle must never be applied");
+      const receipt = {
+        view: "catch_up",
+        roomId: "test-room",
+        requestMessageId: "ask",
+        text: "<observed-message>PRIVATE</observed-message>",
+        fullRead: {
+          tool: "room_read_request",
+          arguments: { requestMessageId: "ask", view: "full" },
+        },
+      };
+      for (const payload of [
+        {
+          ...request,
+          messages: [{ ...history[0]!, text: JSON.stringify({ structuredContent: receipt }) }],
+        },
+        {
+          ...request,
+          continuationPrompt: JSON.stringify({
+            content: [{ type: "text", text: JSON.stringify(receipt) }],
+          }),
+        },
+        { ...request, title: "room-ask-d2acde44-a03e-4d62-9605-6f0d4917ac27" },
+        {
+          ...request,
+          messages: [
+            {
+              ...history[0]!,
+              text: JSON.stringify({
+                requestMessageId: "opaque",
+                hostInstruction: "host",
+                goal: "private",
+                conversation: [],
+              }),
+            },
+          ],
+        },
+      ]) {
+        const refused = yield* imports.importThread({ ...payload, workspace }).pipe(Effect.flip);
+        assert.equal(refused._tag, "RoomPrivateImportError");
+      }
+      assert.deepEqual(yield* Ref.get(dispatched), []);
+    }).pipe(Effect.provide(layerFor(dispatched)));
+  }),
+);

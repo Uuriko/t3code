@@ -1,4 +1,5 @@
 import {
+  ROOM_TRACKER,
   WS_METHODS,
   type EnvironmentId,
   type IssueAssigneeCandidate,
@@ -412,7 +413,12 @@ export function createMergedIssueListAtoms<E>(
         isPending ||= result.waiting;
         if (result._tag === "Failure" && error === null) error = formatError(result.cause);
         const value = Option.getOrNull(AsyncResult.value(result));
-        if (value !== null) answers.push([target.environmentId, value]);
+        if (value === null) continue;
+        const visible =
+          result._tag === "Failure" || result.waiting
+            ? { ...value, entries: value.entries.filter((row) => row.tracker !== ROOM_TRACKER) }
+            : value;
+        answers.push([target.environmentId, visible]);
       }
       return { answers, error, isPending };
     }).pipe(Atom.withLabel(`issues:merged-list:${key}`)),

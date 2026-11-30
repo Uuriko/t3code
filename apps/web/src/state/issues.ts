@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
+import { ROOM_TRACKER } from "@t3tools/contracts";
 import type { EnvironmentId, IssueState, ThreadIssueLink } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -35,7 +36,9 @@ export function useLinkedIssueDetail(
 ) {
   const configs = useServerConfigs();
   return useEnvironmentQuery(
-    link && configs.get(environmentId)?.environment.capabilities.issues === true
+    link &&
+      link.tracker !== ROOM_TRACKER &&
+      configs.get(environmentId)?.environment.capabilities.issues === true
       ? issueEnvironment.detail({ environmentId, input: linkedIssueRef(link) }, mountScope)
       : null,
   ).data;
@@ -51,17 +54,19 @@ export function useSidebarLinkedIssueState(
   const aggregate =
     links?.length && configs.get(environmentId)?.environment.capabilities.issues === true
       ? Atom.make((get): IssueState | null => {
-          const states = links.map(
-            (link) =>
-              selectEnvironmentQueryData(
-                get(
-                  issueEnvironment.detail(
-                    { environmentId, input: linkedIssueRef(link) },
-                    "sidebar",
+          const states = links
+            .filter((link) => link.tracker !== ROOM_TRACKER)
+            .map(
+              (link) =>
+                selectEnvironmentQueryData(
+                  get(
+                    issueEnvironment.detail(
+                      { environmentId, input: linkedIssueRef(link) },
+                      "sidebar",
+                    ),
                   ),
-                ),
-              )?.state,
-          );
+                )?.state,
+            );
           const open = states.find((state) => state?.category === "open");
           if (open !== undefined) return open;
           if (states.includes(undefined)) return null;

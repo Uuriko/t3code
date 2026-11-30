@@ -1,3 +1,4 @@
+import { ROOM_TRACKER } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   IssueListCursors,
@@ -80,7 +81,11 @@ export function holdIssuePages(
         : previous.answer === answer
           ? previous
           : Object.keys(previous.depth).length > 0
-            ? { ...previous, rereading: answer }
+            ? {
+                ...previous,
+                entries: previous.entries.filter((row) => row.tracker !== ROOM_TRACKER),
+                rereading: answer,
+              }
             : freshIssuePage(answer, list),
     );
   }
@@ -148,7 +153,13 @@ export function continueIssuePage(
   next: IssueListResult | { readonly failure: string },
   asked: IssueListCursors = page.nextCursors,
 ): HeldIssuePage {
-  if ("failure" in next) return { ...page, moreFailure: next.failure, moreFailed: true };
+  if ("failure" in next)
+    return {
+      ...page,
+      entries: page.entries.filter((row) => row.tracker !== ROOM_TRACKER),
+      moreFailure: next.failure,
+      moreFailed: true,
+    };
   const moreErrors = page.moreErrors.filter((more) => !more.asked.some((key) => key in asked));
   if (next.errors.length > 0) moreErrors.push({ asked: Object.keys(asked), errors: next.errors });
   return {
