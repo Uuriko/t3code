@@ -7,6 +7,8 @@ type Session = Awaited<ReturnType<typeof roomBrowserSession>>;
 type Evidence = string | { diff?: string; testOutput?: string; citations?: { path: string; line: number; endLine?: number; quote: string }[] };
 type Gate = {
   askId: string; goal: string; revision: string; status: string;
+  authority?: "requester" | "assigned_agent";
+  verified?: { actorId: string; revision: string; evidence: Evidence } | null;
   originalEvidence: Evidence; originalRevision?: string; currentEvidence?: Evidence; viewerId?: string;
   reviews: { actorId: string; revision: string; vendor: string; claim: string; evidence: Evidence }[];
   reason: string; unblocks: string; canDecide: boolean;
@@ -25,7 +27,7 @@ function EvidenceView({ evidence }: { evidence: Evidence }) {
 }
 function endpoint(scope: Scope) {
   const path = "/api/rooms/" + encodeURIComponent(scope.room) + "/decision-gates";
-  return new URL(path + (scope.decision ? "/" + encodeURIComponent(scope.decision) : "?focus=needs_you"), scope.origin);
+  return new URL(path + (scope.decision ? "/" + encodeURIComponent(scope.decision) : scope.needsYou ? "?focus=needs_you" : "?focus=work"), scope.origin);
 }
 function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; session: Session; refresh: () => void }) {
   const [message, setMessage] = useState("");
@@ -48,7 +50,7 @@ function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; 
     finally { setBusy(false); }
   }
   return <>
-    <a href={workUrl(scope).href}>Work / Needs you</a>
+    <nav><a href={workUrl({ ...scope, needsYou: false }).href}>Work</a> · <a href={workUrl({ ...scope, needsYou: true }).href}>Work / Needs you</a></nav>
     <h1>{gate.goal}</h1>
     <p>{gate.reason}</p>
     <p>Unblocks {gate.unblocks}</p>
@@ -66,7 +68,11 @@ function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; 
     </article>)}</div>
     {gate.decision && <div><h2>Decision</h2><p>{gate.decision.rationale}</p><p>{gate.decision.defect}</p>
       <p>{gate.decision.actorId} · <code>{gate.decision.revision}</code></p></div>}
-    {gate.canDecide && <form onSubmit={submit}>
+    {gate.verified && <section><h2>Verified result</h2><p>{gate.verified.actorId} · <code>{gate.verified.revision}</code></p><EvidenceView evidence={gate.verified.evidence} /></section>}
+    {gate.authority !== "assigned_agent" && !gate.canDecide && !scope.account && ["awaitingInput","stale"].includes(gate.status) &&
+      <a href={workUrl({ ...scope, account: true },gate.askId).href}>Open with my account</a>}
+    {gate.canDecide && gate.authority !== "assigned_agent" && <form onSubmit={submit}>
+      <p>Deciding as {gate.viewerId}</p>
       <fieldset disabled={Boolean(pending)}><legend>Which findings hold?</legend>
         {([["both_hold","Both hold in their stated scopes"],["accept_first","Accept first finding"],["accept_second","Accept second finding"]] as const).map(([value, label]) =>
           <label key={value}><input type="radio" value={value} name="choice" required />{label}</label>)}
@@ -112,7 +118,7 @@ export function WorkDecisions({ scope }: { scope: Scope }) {
   return <section className="decision-work">
     {error ? <p role="alert">{error}</p> : !result ? <p role="status">Reading Work…</p> :
       scope.decision ? <Compare key={result.gates[0]?.revision + "/" + result.gates[0]?.viewerId} scope={scope} gate={result.gates[0]!} session={result.session} refresh={() => refresh(n => n + 1)} /> :
-      <><h1>Work</h1><h2>Needs you</h2>{result.gates.length ? <ul>{result.gates.map(gate =>
-        <li key={gate.askId}><a href={workUrl(scope, gate.askId).href}>{gate.goal}</a><p>{gate.reason} · <code>{gate.revision}</code> · Unblocks {gate.unblocks}</p></li>)}</ul> : <p>No decisions need your attention.</p>}</>}
+      <><h1>Work</h1><nav><a href={workUrl({ ...scope, needsYou: false }).href}>All work</a> · <a href={workUrl({ ...scope, needsYou: true }).href}>Needs you</a></nav><h2>{scope.needsYou ? "Needs you" : "Decisions"}</h2>{result.gates.length ? <ul>{result.gates.map(gate =>
+        <li key={gate.askId}><a href={workUrl(scope, gate.askId).href}>{gate.goal}</a><p>{gate.reason} · <code>{gate.revision}</code> · {gate.status === "complete" ? "Verified" : "Unblocks " + gate.unblocks}</p></li>)}</ul> : <p>{scope.needsYou ? "No decisions need your attention." : "No decisions yet."}</p>}</>}
   </section>;
 }
