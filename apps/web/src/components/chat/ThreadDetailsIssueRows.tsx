@@ -1,4 +1,4 @@
-import { threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@t3tools/contracts";
+import { issueLinkPresentation, ROOM_TRACKER, threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
@@ -42,12 +42,16 @@ function LinkedIssueRow({
   const trackerPresentation = issueTrackerPresentation(link.tracker);
   const state = detail === null ? null : issueStatePresentation(detail.state);
   const Icon = state?.Icon ?? IssueGlyph.issue;
-  const title = detail?.title ?? link.title;
+  const fallback = issueLinkPresentation(link);
+  // The thread is governed by its separate T3 session. Only the Room detail panel
+  // can present the reader's grant-scoped title.
+  const title = link.tracker === ROOM_TRACKER ? fallback.title : detail?.title ?? link.title;
+  const displayKey = fallback.displayKey;
   const anchorProps = {
-    href: link.url,
+    href: link.tracker === ROOM_TRACKER ? detail?.url : link.url,
     target: "_blank",
     rel: "noopener noreferrer",
-    "aria-label": gt("Issue {key}: {title}", { key: link.displayKey, title }),
+    "aria-label": gt("Issue {key}: {title}", { key: displayKey, title }),
     onClick: (event: MouseEvent<HTMLElement>) => {
       event.stopPropagation();
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -89,7 +93,7 @@ function LinkedIssueRow({
     <>
       {glyph}
       <PullRequestRowLines
-        number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{link.displayKey}</span>}
+        number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{displayKey}</span>}
         title={title}
         status={comments}
         meta={
@@ -123,7 +127,7 @@ function LinkedIssueRow({
       </SharedTooltipTrigger>
       <div className="flex h-5 min-w-0 items-center gap-1.5 ps-9 pe-2.5 text-xs text-muted-foreground">
         <span aria-hidden className="shrink-0 tabular-nums">
-          {link.displayKey}
+          {displayKey}
         </span>
         {trackerIcon}
         {comments}

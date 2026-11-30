@@ -1,3 +1,4 @@
+import { containsRoomHostContext, ROOM_HANDOFF_REFUSAL, roomHostTitle } from "@t3tools/contracts";
 import {
   CommandId,
   EventId,
@@ -59,7 +60,14 @@ export class ThreadImportOtherLinkError extends Schema.TaggedError<ThreadImportO
   }
 }
 
+export class RoomPrivateImportError extends Schema.TaggedError<RoomPrivateImportError>()(
+  "RoomPrivateImportError", {},
+) {
+  override get message() { return ROOM_HANDOFF_REFUSAL; }
+}
+
 export type ThreadImportError =
+  | RoomPrivateImportError
   | ThreadImportWriteError
   | ThreadImportOtherLinkError
   | ThreadImportProjectMismatchError;
@@ -127,6 +135,10 @@ const make = Effect.gen(function* () {
   const importThread: ThreadImportService["Service"]["importThread"] = Effect.fn(
     "ThreadImportService.importThread",
   )(function* (input) {
+    if (roomHostTitle(input.title) || input.messages.some(message => containsRoomHostContext(message.text)) ||
+        (input.continuationPrompt !== undefined && containsRoomHostContext(input.continuationPrompt))) {
+      return yield* new RoomPrivateImportError({});
+    }
     const threadId = yield* importedThreadId(input.source);
     const created = yield* imports.withLock(
       threadId,

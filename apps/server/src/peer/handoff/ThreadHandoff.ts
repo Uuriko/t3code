@@ -1,3 +1,4 @@
+import { containsRoomHostContext, ROOM_HANDOFF_REFUSAL } from "@t3tools/contracts";
 import {
   CommandId,
   type EnvironmentId,
@@ -123,6 +124,14 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const hasRoomHistory = (id: ThreadId) => projections.hasRoomPrivateHistory(id).pipe(
+    Effect.mapError(() => new ThreadHandoffError({ reason: "refused", message: "Could not verify thread transfer permissions." })),
+  );
+  const requirePortable = Effect.fn("ThreadHandoff.requirePortable")(function* (id: ThreadId) {
+    if (yield* hasRoomHistory(id)) return yield* new ThreadHandoffError({
+      reason: "refused", message: ROOM_HANDOFF_REFUSAL,
+    });
+  });
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const forwarding = yield* PeerForwarding.PeerForwarding;
@@ -362,6 +371,12 @@ const make = Effect.gen(function* () {
     if (uncertain) recovering.set(threadId, handoff.handoffId);
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
+      yield* requirePortable(threadId);
+      const messages = yield* conversation(threadId);
+      if (messages.some(message => containsRoomHostContext(message.text)) ||
+          (handoff.continuationPrompt !== undefined && containsRoomHostContext(handoff.continuationPrompt))) {
+        return yield* new ThreadHandoffError({ reason: "refused", message: ROOM_HANDOFF_REFUSAL });
+      }
       const projectId = yield* remoteProject(
         scope,
         handoff.environmentId,
@@ -411,7 +426,7 @@ const make = Effect.gen(function* () {
           modelSelection: thread.modelSelection,
           runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
           interactionMode: thread.interactionMode,
-          messages: yield* conversation(threadId),
+          messages,
           continuationPrompt:
             handoff.continuationPrompt ??
             (packed === undefined
@@ -519,6 +534,7 @@ const make = Effect.gen(function* () {
               new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
           ),
         );
+      const privateRoom = yield* hasRoomHistory(threadId);
       const listed = yield* links.list.pipe(
         Effect.mapError(
           (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
@@ -529,6 +545,7 @@ const make = Effect.gen(function* () {
         (link) =>
           Effect.gen(function* () {
             const destination = { environmentId: link.environmentId, label: link.label };
+            if (privateRoom) return { ...destination, projectId: null, reason: ROOM_HANDOFF_REFUSAL };
             if (link.status !== "reachable" || link.access === "read-only") {
               return {
                 ...destination,
@@ -637,6 +654,7 @@ const make = Effect.gen(function* () {
         });
       }
       const threadId = scope.thread.threadId;
+      yield* requirePortable(threadId);
       const records = yield* threads
         .getThreadRecords(threadId, ["runs"], { messageRoles: [] })
         .pipe(Effect.mapError(notFound));
@@ -705,6 +723,7 @@ const make = Effect.gen(function* () {
 
   const start: ThreadHandoff["Service"]["start"] = Effect.fn("ThreadHandoff.start")(
     function* (input) {
+      yield* requirePortable(input.threadId);
       const records = yield* threads
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));

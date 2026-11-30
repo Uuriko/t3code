@@ -628,6 +628,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 ? error
                 : new OrchestratorMcpFailure({
                     code:
+                      error._tag === "RoomPrivateImportError" ||
                       error._tag === "ThreadImportProjectMismatchError" ||
                       error._tag === "ThreadImportOtherLinkError"
                         ? "invalid_request"

@@ -5,6 +5,8 @@ import {
   CommandId,
   EnvironmentId,
   linkOriginIsFenced,
+  IssueTrackerKind,
+  ROOM_HANDOFF_REFUSAL,
   MessageId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadProjection,
@@ -450,6 +452,29 @@ const idle = (orchestrator: Orchestrator.OrchestratorV2["Service"], id: ThreadId
       ),
   );
 
+it.live("unlinking a private Ask still refuses handoff before the other Host receives a turn", () =>
+  Effect.scoped(Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const { root, laptopRepo, boxRepo } = yield* makeRepos;
+    const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+    const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+    const a = yield* makeLaptop(laptopRepo, yield* Ref.make<ReadonlyArray<CapturedTurn>>([]));
+    yield* linkTo(a.links, b, "full-access");
+    yield* createThread(a, laptopRepo);
+    const key = { threadId, tracker: IssueTrackerKind.make("room"), host: "room.example", scope: "commons", key: "opaque-ask" };
+    yield* a.orchestrator.dispatch({ ...key, type: "thread.issue.link", commandId: CommandId.make("link-private"),
+      projectId: ProjectId.make("project:laptop"), title: "PRIVATE_TITLE", displayKey: "PRIVATE_KEY",
+      url: "https://room.example/private", source: "manual" });
+    const shell = yield* a.threads.getThreadShell(threadId);
+    expect(shell?.issues?.[0]?.title).toBe("Room Ask");
+    expect(shell?.issues?.[0]?.url).toBe("about:blank");
+    yield* a.orchestrator.dispatch({ ...key, type: "thread.issue.unlink", commandId: CommandId.make("unlink-private") });
+    expect((yield* a.handoff.options(threadId))[0]?.reason).toBe(ROOM_HANDOFF_REFUSAL);
+    const error = yield* a.handoff.start({threadId, environmentId: box.environmentId}).pipe(Effect.flip);
+    expect(error.reason).toBe("refused");
+    expect(yield* Ref.get(turns)).toEqual([]);
+  })).pipe(Effect.provide(layerTestHost)),
+);
 it.live.each([0, 2])(
   "a thread moves with its conversation and work after %i lost import replies",
   (lost) =>

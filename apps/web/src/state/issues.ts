@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
+import { ROOM_TRACKER } from "@t3tools/contracts";
 import type { EnvironmentId, IssueState, ThreadIssueLink } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -34,11 +35,12 @@ export function useLinkedIssueDetail(
   mountScope?: "sidebar" | "thread-details" | "linked-items" | "sidebar-tooltip",
 ) {
   const configs = useServerConfigs();
-  return useEnvironmentQuery(
+  const query = useEnvironmentQuery(
     link && configs.get(environmentId)?.environment.capabilities.issues === true
       ? issueEnvironment.detail({ environmentId, input: linkedIssueRef(link) }, mountScope)
       : null,
-  ).data;
+  );
+  return link?.tracker === ROOM_TRACKER && (!query.isSuccess || query.isPending) ? null : query.data;
 }
 
 const emptySidebarIssueState = Atom.make<IssueState | null>(null);
