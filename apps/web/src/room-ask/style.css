@@ -74,3 +74,11 @@ a {
   overflow-wrap: anywhere;
   line-height: 1.6;
 }
+main:has(.decision-work) { width: min(70rem, calc(100% - 2rem)); }
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.reviews article, .decision-work fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; }
+.decision-work pre, .decision-work code { overflow-wrap: anywhere; white-space: pre-wrap; }
+.decision-work pre { background: var(--bg); padding: .75rem; }
+.decision-work figure { margin: 1rem 0; }
+.decision-work fieldset { display: grid; gap: 1rem; }
+.decision-work textarea { display: block; box-sizing: border-box; width: 100%; min-height: 4rem; color: var(--text); background: var(--bg); font: inherit; }
