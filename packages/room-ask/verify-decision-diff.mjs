@@ -44,7 +44,8 @@ const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch();
 try {
   const pages=[];
-  for(const width of [1000,390]){
+  let releaseImport;
+  for(const width of [1000,390,800]){
     const page=await browser.newPage({viewport:{width,height:800}});
     const requests=[];
     page.on("request",r=>requests.push(r.url()));
@@ -54,7 +55,17 @@ try {
     await page.goto(origin+"/room-ask.html?room=commons&decision="+askId+"&account=1");
     const control=page.getByText("Diff",{exact:true});
     await control.waitFor(); assert(!requests.some(u=>u.includes("/patch-viewer-")));
+    let pendingImport;
+    if (width === 800) {
+      pendingImport = new Promise(arrived => {
+        page.route("**/patch-viewer-*.js", async route => {
+          await new Promise(release => { releaseImport = release; arrived(); });
+          await route.continue();
+        });
+      });
+    }
     await control.focus(); await page.keyboard.press("Enter");
+    if (pendingImport) { await pendingImport; pages.push(page); continue; }
     await page.locator("diffs-container").getByText(marker,{exact:true}).waitFor({timeout:10000});
     assert(requests.some(u=>u.includes("/patch-viewer-")));
     assert(requests.every(u=>u.startsWith(origin+"/")));
@@ -67,5 +78,11 @@ try {
     assert.equal(await page.locator("diffs-container").count(),0);
     assert.equal(await page.getByText(marker,{exact:true}).count(),0);
   }
-  console.log(JSON.stringify({widths:[1000,390],lazy:true,keyboard:true,nativePierreRows:true,withdrawalCleared:true}));
+  const racing = pages.at(-1);
+  const imported = racing.waitForResponse(r => r.url().includes("/patch-viewer-"));
+  releaseImport(); await imported;
+  await racing.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  assert.equal(await racing.locator("diffs-container").count(),0);
+  assert.equal(await racing.getByText(marker,{exact:true}).count(),0);
+  console.log(JSON.stringify({widths:[1000,390],lazy:true,keyboard:true,nativePierreRows:true,withdrawalCleared:true,inFlightImportCleared:true}));
 } finally { await browser.close();server.closeStreams();server.closeAllConnections();await new Promise(ok=>server.close(ok));store.close(); }
