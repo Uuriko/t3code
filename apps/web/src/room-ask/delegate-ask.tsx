@@ -3,7 +3,7 @@ import { workUrl } from "./link";
 import { roomBrowserSession } from "./session";
 
 type Session = Awaited<ReturnType<typeof roomBrowserSession>>;
-type Role = { memberId: string; vendor: string };
+type Role = { memberId: string; displayName?: string; vendor: string };
 type Team = { primary: Role; builder: Role; reviewers: Role[]; standby: Role; fixer: Role; verifier: Role };
 type Command = { expectedTeam: string; requestId: string; goal: string; settles: string; revision: string; evidence: Record<string, string> };
 
@@ -46,9 +46,9 @@ export function DelegateAsk({ scope, session }: {
     } catch { setMessage("Delivery unconfirmed. Retry to recover this Ask."); }
     finally { setBusy(false); }
   }
-  const recipients = [...new Set([team.primary, team.builder, ...team.reviewers, team.standby, team.fixer, team.verifier].map(role => role.memberId + " (" + role.vendor + ")"))];
+  const recipients = [team.primary, team.builder, ...team.reviewers, team.standby, team.fixer, team.verifier].filter((seat, i, seats) => seats.findIndex(s => s.memberId === seat.memberId) === i);
   return <details><summary>Delegate an Ask</summary><form onSubmit={submit}>
-    <p>Your brief will be shared with {recipients.join(", ")}.</p>
+    <p>Your brief will be shared with {recipients.map((seat, i) => <span key={seat.memberId} title={seat.memberId}>{i > 0 && ", "}{seat.displayName || seat.memberId} ({seat.vendor})</span>)}.</p>
     <fieldset disabled={Boolean(pending)}>
       <label>What should the team do?<textarea name="goal" required maxLength={1800} /></label>
       <label>What would settle it?<input name="settles" required maxLength={512} /></label>

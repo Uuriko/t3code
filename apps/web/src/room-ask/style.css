@@ -82,3 +82,8 @@ main:has(.decision-work) { width: min(70rem, calc(100% - 2rem)); }
 .decision-work figure { margin: 1rem 0; }
 .decision-work fieldset { display: grid; gap: 1rem; }
 .decision-work textarea { display: block; box-sizing: border-box; width: 100%; min-height: 4rem; color: var(--text); background: var(--bg); font: inherit; }
+
+.decision-assignments ul { list-style: none; padding: 0; }
+.decision-assignments li { padding: .4rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.decision-assignments li span { margin-inline-start: .3rem; }
+.decision-assignments li small { display: block; }
