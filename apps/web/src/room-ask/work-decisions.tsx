@@ -9,6 +9,8 @@ type Evidence = string | { diff?: string; testOutput?: string; citations?: { pat
 type Gate = {
   askId: string; goal: string; revision: string; status: string;
   authority?: "requester" | "assigned_agent";
+  assignments?: { askId: string; role: "builder" | "reviewer"; memberId: string; displayName?: string; vendor: string;
+    state: string; reason?: string | null }[];
   verified?: { actorId: string; revision: string; evidence: Evidence } | null;
   originalEvidence: Evidence; originalRevision?: string; currentEvidence?: Evidence; viewerId?: string;
   reviews: { actorId: string; revision: string; vendor: string; claim: string; evidence: Evidence }[];
@@ -57,6 +59,13 @@ function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; 
     <p>Unblocks {gate.unblocks}</p>
     <p>Current revision <code>{gate.revision}</code></p>
     <a href={askViewUrl({ ...scope, ask: gate.askId }, true).href}>Original Ask</a>
+    {Boolean(gate.assignments?.length) && <section aria-label="Assignments" className="decision-assignments">
+      <h2>Assignments</h2>
+      <ul>{gate.assignments?.map(row => <li key={row.askId}>
+        <strong>{row.displayName || row.memberId}</strong> <span>{row.role} · {row.vendor} · {row.state}</span>
+        {row.reason && <small>{row.reason}</small>}
+      </li>)}</ul>
+    </section>}
     <h2>Original evidence</h2>
     {gate.originalRevision && <code>{gate.originalRevision}</code>}
     <EvidenceView evidence={gate.originalEvidence} />
