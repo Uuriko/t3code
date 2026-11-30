@@ -9,6 +9,7 @@ export async function roomBrowserSession(scope: Scope, signal: AbortSignal) {
   const headers = new Headers();
   let csrf: string | undefined;
   let account = Boolean(scope.account);
+  let principal = "";
   if (!account) {
     const res = await fetch("/api/session", options);
     if (!res.ok && ![401, 403].includes(res.status)) throw new Error("Room could not verify this session.");
@@ -21,11 +22,13 @@ export async function roomBrowserSession(scope: Scope, signal: AbortSignal) {
     if (!res.ok) throw new Error(unavailable);
     const session = await res.json();
     if (!session.authenticated || !session.account?.id || !session.sessionBinding) throw new Error(unavailable);
+    principal = session.account.id;
     headers.set("X-Project-Room-Auth", "account");
     headers.set("X-Session-Binding", session.sessionBinding);
     csrf = session.csrf;
   }
   return {
+    account, principal,
     async request(resource: URL, body?: object) {
       if (resource.origin !== scope.origin || !resource.pathname.startsWith("/api/rooms/" + encodeURIComponent(scope.room) + "/"))
         throw new Error("Open this Ask on its Room.");

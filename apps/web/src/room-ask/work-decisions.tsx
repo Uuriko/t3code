@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { DelegateAsk } from "./delegate-ask";
 import { askViewUrl, parseWorkLink, workUrl } from "./link";
 import { roomBrowserSession } from "./session";
 
@@ -118,7 +119,7 @@ export function WorkDecisions({ scope }: { scope: Scope }) {
   return <section className="decision-work">
     {error ? <p role="alert">{error}</p> : !result ? <p role="status">Reading Work…</p> :
       scope.decision ? <Compare key={result.gates[0]?.revision + "/" + result.gates[0]?.viewerId} scope={scope} gate={result.gates[0]!} session={result.session} refresh={() => refresh(n => n + 1)} /> :
-      <><h1>Work</h1><nav><a href={workUrl({ ...scope, needsYou: false }).href}>All work</a> · <a href={workUrl({ ...scope, needsYou: true }).href}>Needs you</a></nav><h2>{scope.needsYou ? "Needs you" : "Decisions"}</h2>{result.gates.length ? <ul>{result.gates.map(gate =>
+      <><h1>Work</h1><nav><a href={workUrl({ ...scope, needsYou: false }).href}>All work</a> · <a href={workUrl({ ...scope, needsYou: true }).href}>Needs you</a></nav>{!scope.needsYou && result.session.account && <DelegateAsk key={result.session.principal} scope={scope} session={result.session} />}<h2>{scope.needsYou ? "Needs you" : "Decisions"}</h2>{result.gates.length ? <ul>{result.gates.map(gate =>
         <li key={gate.askId}><a href={workUrl(scope, gate.askId).href}>{gate.goal}</a><p>{gate.reason} · <code>{gate.revision}</code> · {gate.status === "complete" ? "Verified" : "Unblocks " + gate.unblocks}</p></li>)}</ul> : <p>{scope.needsYou ? "No decisions need your attention." : "No decisions yet."}</p>}</>}
   </section>;
 }
