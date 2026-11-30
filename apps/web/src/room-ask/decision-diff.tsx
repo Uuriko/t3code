@@ -27,7 +27,7 @@ export function DecisionDiff({ selection, source, patch }: { selection: DiffSele
     let dispose: (() => void) | undefined;
     setRaw(false);
     setStatus("Reading diff…");
-    async function load() {
+    async function authorize() {
       const session = await roomBrowserSession({room, origin, account},controller.signal);
       const url = new URL("/api/rooms/" + encodeURIComponent(room) + "/decision-gates/" + encodeURIComponent(askId),origin);
       const res = await session.request(url);
@@ -37,9 +37,18 @@ export function DecisionDiff({ selection, source, patch }: { selection: DiffSele
         section === "verified" ? gate.verified?.evidence : gate.reviews.find(r => r.actorId === reviewer)?.evidence;
       if (gate.askId !== askId || gate.revision !== revision || gate.viewerId !== viewerId ||
           !evidence || typeof evidence === "string" || evidence.diff !== patch) throw Error();
+    }
+    async function load() {
+      await authorize();
+      if (controller.signal.aborted) return;
+      const renderer = await import("./patch-viewer").catch(() => null);
+      // The chunk may have spent seconds in transit. Recheck before either
+      // rendering path can paint data from the earlier grant.
+      await authorize();
       if (controller.signal.aborted) return;
       try {
-        const { showPatch } = await import("./patch-viewer");
+        if (!renderer) throw Error();
+        const { showPatch } = renderer;
         if (controller.signal.aborted) return;
         dispose = showPatch(container, patch);
       } catch {

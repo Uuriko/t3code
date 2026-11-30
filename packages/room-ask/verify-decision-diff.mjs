@@ -73,14 +73,15 @@ try {
   }
   const revision=store.authenticate(reader,roomId).member.revision??0;
   command(owner,"member.access_changed",{memberId:"reader",expectedMemberRevision:revision,active:false,permissions:[]});
+  const racing = pages.at(-1);
+  const imported = racing.waitForResponse(r => r.url().includes("/patch-viewer-"));
+  releaseImport(); await imported;
+  await racing.getByText("This diff is unavailable.").or(racing.getByRole("alert")).first().waitFor();
   for(const page of pages){
     await page.getByRole("alert").waitFor({timeout:8000});
     assert.equal(await page.locator("diffs-container").count(),0);
     assert.equal(await page.getByText(marker,{exact:true}).count(),0);
   }
-  const racing = pages.at(-1);
-  const imported = racing.waitForResponse(r => r.url().includes("/patch-viewer-"));
-  releaseImport(); await imported;
   await racing.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
   assert.equal(await racing.locator("diffs-container").count(),0);
   assert.equal(await racing.getByText(marker,{exact:true}).count(),0);
