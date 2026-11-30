@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   askViewUrl,
   parseRoomAskLink,
+  supportsRoomDestination,
 } from "../../apps/web/src/room-ask/link.ts";
 
 test("links keep the exact Room, Ask and origin", () => {
@@ -15,6 +16,8 @@ test("links keep the exact Room, Ask and origin", () => {
     ask: "case-1",
   });
   assert.equal(askViewUrl(selected, true).href, original);
+  const explicit = original.replace("?room=commons", "?room=commons&account=1");
+  assert.equal(askViewUrl(parseRoomAskLink(explicit), true).href, explicit);
   assert.deepEqual(parseRoomAskLink(askViewUrl(selected).href), selected);
   assert(
     parseRoomAskLink(
@@ -26,6 +29,7 @@ test("links keep the exact Room, Ask and origin", () => {
 test("reject credential-bearing, ambiguous, unrelated and unsafe targets", () => {
   for (const url of [
     "https://name:secret@room.example/?room=commons#pr-record/message/id",
+    "https://room.example/?room=commons&account=1&account=1#pr-record/message/id",
     "https://room.example/?room=commons&token=x#pr-record/message/id",
     "https://room.example/?room=one&room=two#pr-record/message/id",
     "https://room.example/?room=commons#pr-record/message/%2f",
@@ -35,4 +39,18 @@ test("reject credential-bearing, ambiguous, unrelated and unsafe targets", () =>
     "https://room.example/other?room=commons#pr-record/message/id",
   ])
     assert.equal(parseRoomAskLink(url), null);
+});
+
+test("cookie isolation requires the same trusted origin or distinct hostnames", () => {
+  const launcher = new URL("https://host.example:4443");
+  assert(
+    supportsRoomDestination(launcher, new URL("https://host.example:4443")),
+  );
+  assert(
+    supportsRoomDestination(launcher, new URL("https://hub.example:4443")),
+  );
+  assert(!supportsRoomDestination(launcher, new URL("https://host.example")));
+  assert(
+    !supportsRoomDestination(launcher, new URL("http://host.example.:4443")),
+  );
 });

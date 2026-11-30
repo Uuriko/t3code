@@ -114,6 +114,12 @@ try {
   await page.getByRole("button", { name: "Open Ask", exact: true }).click();
   await page.getByRole("alert").waitFor();
   assert.equal(new URL(page.url()).origin, other);
+  await page
+    .getByLabel("Ask link")
+    .fill(native.replace("127.0.0.1", "localhost"));
+  await page.getByRole("button", { name: "Open Ask", exact: true }).click();
+  await page.getByText("Use a separate hostname", { exact: false }).waitFor();
+  assert.equal(new URL(page.url()).origin, other);
   await page.getByLabel("Ask link").fill(native);
   await page.getByRole("button", { name: "Open Ask", exact: true }).click();
   await page.getByText(goal, { exact: true }).waitFor();
@@ -142,6 +148,33 @@ try {
   const deniedStatus = (await refused).status();
   assert([403, 404].includes(deniedStatus));
   assert.equal(await denied.getByText(goal, { exact: true }).count(), 0);
+  const accountKey = store.issueAccountAccessKey(store.ensureHumanAccountBinding("commons", "owner").id);
+  const accountPage = await browser.newPage();
+  const accountBrowser = accountPage.context().request;
+  const accountSlot = await (await accountBrowser.get(origin + "/api/account-session")).json();
+  const accountLogin = await accountBrowser.post(origin + "/api/account-session", {
+    headers: { Origin: origin, "X-CSRF-Token": accountSlot.csrf, "X-Session-Binding": accountSlot.sessionBinding },
+    data: { accountAccessKey: accountKey, expectedSessionRevision: accountSlot.sessionRevision },
+  });
+  assert.equal(accountLogin.status(), 201);
+  await accountPage.goto(page.url());
+  await accountPage.getByText(goal, { exact: true }).waitFor();
+  const visitorLogin = await accountBrowser.post(origin + "/api/session", {
+    headers: { Origin: origin }, data: { accessKey: visitor },
+  });
+  assert.equal(visitorLogin.status(), 201);
+  const selectedReads = [];
+  accountPage.on("request", req => {
+    if (new URL(req.url()).pathname.endsWith("/reply-context"))
+      selectedReads.push(req.headers()["x-project-room-auth"] ?? "room");
+  });
+  await accountPage.reload();
+  await accountPage.getByRole("alert").waitFor();
+  assert.equal(await accountPage.getByText(goal, { exact: true }).count(), 0);
+  assert.deepEqual(selectedReads, ["room"]);
+  await accountPage.goto(page.url().replace("?room=commons", "?room=commons&account=1"));
+  await accountPage.getByText(goal, { exact: true }).waitFor();
+  assert.deepEqual(selectedReads, ["room", "account"]);
   assert(
     launcherRequests.every(
       (item) => !item.hasCredential && !item.path.startsWith("/api"),
@@ -151,8 +184,12 @@ try {
     JSON.stringify({
       authorizedAsk: true,
       hostStates: ["working", "result_ready"],
+      accountOnlyAuthorized: true,
+      dualSessionDefaultDeniedWithoutFallback: true,
+      explicitBoundAccountAuthorized: true,
       unrelatedSessionStatus: deniedStatus,
       revokedSessionClearedVisibleBody: true,
+      sharedHostnameDifferentPortRefused: true,
       launcherReceivedCredential: false,
       launcherApiCalls: 0,
     }),

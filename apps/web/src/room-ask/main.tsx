@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { askViewUrl, parseRoomAskLink } from "./link";
+import { askViewUrl, parseRoomAskLink, supportsRoomDestination } from "./link";
 import "./style.css";
 
 type Selection = NonNullable<ReturnType<typeof parseRoomAskLink>>;
@@ -41,7 +41,12 @@ function OpenAsk() {
     const input = event.currentTarget.querySelector("input");
     const link = parseRoomAskLink(input?.value.trim() ?? "");
     if (!link) return setError("Enter a Room link to the original Ask.");
-    window.location.assign(askViewUrl(link).href);
+    const target = askViewUrl(link);
+    if (!supportsRoomDestination(new URL(location.href), target))
+      return setError(
+        "Use a separate hostname for the launcher, or open this Ask directly on the Room.",
+      );
+    window.location.assign(target.href);
   }
   return (
     <section>
@@ -66,8 +71,8 @@ function SelectedAsk({ selection }: { selection: Selection }) {
     setRecord(null);
     setError("");
     async function read() {
-      // Cookies stay at the Room serving this page. Neither the donor server
-      // nor an agent, proxy, or cross-origin API receives an access credential.
+      // In supported deployments (the Hub origin or a distinct launcher
+      // hostname), only the Hub receives its host-only session cookie.
       const url = new URL(
         "/api/rooms/" + encodeURIComponent(room) + "/reply-context",
         location.origin,
@@ -78,12 +83,32 @@ function SelectedAsk({ selection }: { selection: Selection }) {
       }).toString();
       if (origin !== location.origin)
         throw new Error("Open this Ask on its Room.");
-      const res = await fetch(url, {
+      const options: RequestInit = {
         credentials: "same-origin",
         redirect: "error",
         cache: "no-store",
         signal: controller.signal,
-      });
+      };
+      const unavailable = "This Ask is unavailable to this session. Open it in Room to check access.";
+      let useAccount = Boolean(selection.account);
+      if (!useAccount) {
+        const session = await fetch("/api/session", options);
+        if (!session.ok && ![401, 403].includes(session.status))
+          throw new Error("Room could not verify this session.");
+        useAccount = !session.ok || (await session.json()).roomId !== room;
+      }
+      if (useAccount) {
+        const response = await fetch("/api/account-session", options);
+        if (!response.ok) throw new Error(unavailable);
+        const account = await response.json();
+        if (!account.authenticated || !account.account?.id || !account.sessionBinding)
+          throw new Error(unavailable);
+        options.headers = {
+          "X-Project-Room-Auth": "account",
+          "X-Session-Binding": account.sessionBinding,
+        };
+      }
+      const res = await fetch(url, options);
       if ([401, 403, 404].includes(res.status))
         throw new Error(
           "This Ask is unavailable to this session. Open it in Room to check access.",

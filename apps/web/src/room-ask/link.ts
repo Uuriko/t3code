@@ -14,12 +14,14 @@ export function parseRoomAskLink(raw: string) {
       url.username ||
       url.password ||
       !["/", "/room-ask.html"].includes(url.pathname) ||
-      [...url.searchParams.keys()].join() !== "room" ||
+      url.searchParams.getAll("room").length !== 1 ||
+      [...url.searchParams.keys()].some(key => !["account", "room"].includes(key)) ||
+      (url.searchParams.has("account") && url.searchParams.getAll("account").join() !== "1") ||
       !id.test(room) ||
       !id.test(ask)
     )
       return null;
-    return { origin: url.origin, room, ask };
+    return { origin: url.origin, room, ask, ...(url.searchParams.has("account") ? { account: true } : {}) };
   } catch {
     return null;
   }
@@ -31,6 +33,17 @@ export function askViewUrl(
 ) {
   const url = new URL(native ? "/" : "/room-ask.html", link.origin);
   url.searchParams.set("room", link.room);
+  if (link.account) url.searchParams.set("account", "1");
   url.hash = "#pr-record/message/" + encodeURIComponent(link.ask);
   return url;
+}
+
+// A cookie's host scope has no port component. A separate application on the
+// same hostname is not an isolated credential recipient merely by changing ports.
+export function supportsRoomDestination(launcher: URL, destination: URL) {
+  return (
+    launcher.origin === destination.origin ||
+    launcher.hostname.replace(/\.$/, "") !==
+      destination.hostname.replace(/\.$/, "")
+  );
 }
