@@ -1,0 +1,83 @@
+.room-comparison {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.room-comparison-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.room-comparison-candidate,
+.room-comparison-needs-you,
+.room-comparison-defect,
+.room-comparison-status {
+  background: var(--panel, #191a20);
+  border: 1px solid var(--line, #393b45);
+  border-radius: 0.85rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.room-comparison-candidate h2,
+.room-comparison-needs-you h2,
+.room-comparison-defect h3 {
+  font-size: 1.05rem;
+  margin: 0 0 0.75rem;
+}
+
+.room-comparison-candidate[data-conflict="true"] {
+  border-color: #c9a227;
+}
+
+.room-comparison-status[data-state="stale"],
+.room-comparison-decision[data-state="stale"] {
+  color: #f0c36d;
+}
+
+.room-comparison-defect {
+  border-color: #c46b6b;
+}
+
+.room-comparison-question {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+.room-comparison-options {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-comparison-options strong {
+  display: block;
+}
+
+.room-comparison-evidence,
+.room-comparison-claims {
+  margin: 0.75rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.room-comparison-lean,
+.room-comparison-undo,
+.room-comparison-muted {
+  color: var(--muted, #aaaab7);
+  margin: 0.75rem 0 0;
+}
+
+.room-comparison-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.room-comparison button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
