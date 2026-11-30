@@ -1889,6 +1889,15 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:room-ask",
+    title: gt("Open a Room Ask"),
+    searchTerms: ["project room", "ask", "host attempt"],
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    run: async () => { window.open("/room-ask.html", "_blank", "noopener,noreferrer"); },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:settings",
     searchTerms: ["settings", "preferences", "configuration", "keybindings"],
     title: gt("Open settings"),
