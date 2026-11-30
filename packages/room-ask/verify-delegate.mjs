@@ -1,7 +1,6 @@
 // Run against a built reader and a Room checkout with the decision gate enabled.
 // The fixture creates an isolated in-memory Hub and two synthetic Ask parties.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -51,6 +50,14 @@ try {
   await page.getByLabel("What would settle it?").fill("The example passes");
   await page.getByLabel("Git revision").fill("b".repeat(40));
   await page.getByLabel("Shared evidence").fill("The example failed");
+  // Change the configured audience after preview and before the first submit.
+  const other = agent("Other standby","three");
+  process.env.ROOM_DECISION_TEAMS = JSON.stringify({commons:{...team,standby:other}});
+  const refused = page.waitForResponse(r => r.url().endsWith("/decision-delegations") && r.request().method()==="POST");
+  await page.getByRole("button",{name:"Delegate",exact:true}).click();
+  assert.equal((await refused).status(),409);
+  await page.getByText(other.memberId,{exact:false}).waitFor();
+  assert.equal(store.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='decision_delegations'").get(),undefined);
   const receipts = [];
   await page.route("**/decision-delegations",async route=>{
     if (route.request().method() !== "POST") return route.continue();
@@ -67,5 +74,5 @@ try {
   assert.equal(receipts[0].duplicate,false);
   assert.deepEqual(receipts[1],{askId:receipts[0].askId,duplicate:true});
   assert.equal(new URL(page.url()).searchParams.get("decision"),receipts[0].askId);
-  console.log(JSON.stringify({browserDelegated:true,lostConfirmation:true,oneOriginalAsk:true}));
+  console.log(JSON.stringify({browserDelegated:true,lostConfirmation:true,oneOriginalAsk:true,changedAudienceRefused:true}));
 } finally { await browser.close();server.closeStreams();server.closeAllConnections();await new Promise(ok=>server.close(ok));store.close(); }
