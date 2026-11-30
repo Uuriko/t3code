@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { askViewUrl, parseWorkLink, workUrl } from "./link";
 import { roomBrowserSession } from "./session";
 
+import { DecisionDiff, type DiffSource, type DiffSelection } from "./decision-diff";
+
 type Scope = NonNullable<ReturnType<typeof parseWorkLink>>;
 type Session = Awaited<ReturnType<typeof roomBrowserSession>>;
 type Evidence = string | { diff?: string; testOutput?: string; citations?: { path: string; line: number; endLine?: number; quote: string }[] };
@@ -17,11 +19,11 @@ type Gate = {
 type Choice = "both_hold" | "accept_first" | "accept_second";
 type Command = { choice: Choice; expectedRevision: string; rationale: string; defect: string; requestId: string };
 
-function EvidenceView({ evidence }: { evidence: Evidence }) {
+function EvidenceView({ evidence, selection, source }: { evidence: Evidence; selection: DiffSelection; source: DiffSource }) {
   if (typeof evidence === "string") return <pre>{evidence}</pre>;
   return <>
     {evidence?.citations?.map((cite, i) => <figure key={i}><figcaption>{cite.path}:{cite.line}{cite.endLine && cite.endLine !== cite.line ? "–" + cite.endLine : ""}</figcaption><pre>{cite.quote}</pre></figure>)}
-    {evidence?.diff && <details open><summary>Diff</summary><pre>{evidence.diff}</pre></details>}
+    {evidence?.diff && <DecisionDiff selection={selection} source={source} patch={evidence.diff} />}
     {evidence?.testOutput && <details open><summary>Test output</summary><pre>{evidence.testOutput}</pre></details>}
   </>;
 }
@@ -30,6 +32,7 @@ function endpoint(scope: Scope) {
   return new URL(path + (scope.decision ? "/" + encodeURIComponent(scope.decision) : scope.needsYou ? "?focus=needs_you" : "?focus=work"), scope.origin);
 }
 function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; session: Session; refresh: () => void }) {
+  const selection = { ...scope, askId:gate.askId, revision:gate.revision, viewerId:gate.viewerId ?? "" };
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Command | null>(null);
@@ -58,17 +61,17 @@ function Compare({ scope, gate, session, refresh }: { scope: Scope; gate: Gate; 
     <a href={askViewUrl({ ...scope, ask: gate.askId }, true).href}>Original Ask</a>
     <h2>Original evidence</h2>
     {gate.originalRevision && <code>{gate.originalRevision}</code>}
-    <EvidenceView evidence={gate.originalEvidence} />
+    <EvidenceView selection={selection} source={"original"} evidence={gate.originalEvidence} />
     {gate.currentEvidence && gate.originalRevision !== gate.revision && <>
-      <h2>Current evidence</h2><code>{gate.revision}</code><EvidenceView evidence={gate.currentEvidence} />
+      <h2>Current evidence</h2><code>{gate.revision}</code><EvidenceView selection={selection} source={"current"} evidence={gate.currentEvidence} />
     </>}
     <div className="reviews">{gate.reviews.map(review => <article key={review.actorId}>
       <h3>{review.actorId} · {review.vendor}</h3><code>{review.revision}</code>
-      <p>{review.claim}</p><EvidenceView evidence={review.evidence} />
+      <p>{review.claim}</p><EvidenceView selection={selection} source={{ reviewer:review.actorId }} evidence={review.evidence} />
     </article>)}</div>
     {gate.decision && <div><h2>Decision</h2><p>{gate.decision.rationale}</p><p>{gate.decision.defect}</p>
       <p>{gate.decision.actorId} · <code>{gate.decision.revision}</code></p></div>}
-    {gate.verified && <section><h2>Verified result</h2><p>{gate.verified.actorId} · <code>{gate.verified.revision}</code></p><EvidenceView evidence={gate.verified.evidence} /></section>}
+    {gate.verified && <section><h2>Verified result</h2><p>{gate.verified.actorId} · <code>{gate.verified.revision}</code></p><EvidenceView selection={selection} source={"verified"} evidence={gate.verified.evidence} /></section>}
     {gate.authority !== "assigned_agent" && !gate.canDecide && !scope.account && ["awaitingInput","stale"].includes(gate.status) &&
       <a href={workUrl({ ...scope, account: true },gate.askId).href}>Open with my account</a>}
     {gate.canDecide && gate.authority !== "assigned_agent" && <form onSubmit={submit}>
