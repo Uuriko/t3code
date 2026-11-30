@@ -35,12 +35,13 @@ export function useLinkedIssueDetail(
   mountScope?: "sidebar" | "thread-details" | "linked-items" | "sidebar-tooltip",
 ) {
   const configs = useServerConfigs();
-  const query = useEnvironmentQuery(
-    link && configs.get(environmentId)?.environment.capabilities.issues === true
+  return useEnvironmentQuery(
+    link &&
+      link.tracker !== ROOM_TRACKER &&
+      configs.get(environmentId)?.environment.capabilities.issues === true
       ? issueEnvironment.detail({ environmentId, input: linkedIssueRef(link) }, mountScope)
       : null,
-  );
-  return link?.tracker === ROOM_TRACKER && (!query.isSuccess || query.isPending) ? null : query.data;
+  ).data;
 }
 
 const emptySidebarIssueState = Atom.make<IssueState | null>(null);
@@ -53,17 +54,19 @@ export function useSidebarLinkedIssueState(
   const aggregate =
     links?.length && configs.get(environmentId)?.environment.capabilities.issues === true
       ? Atom.make((get): IssueState | null => {
-          const states = links.map(
-            (link) =>
-              selectEnvironmentQueryData(
-                get(
-                  issueEnvironment.detail(
-                    { environmentId, input: linkedIssueRef(link) },
-                    "sidebar",
+          const states = links
+            .filter((link) => link.tracker !== ROOM_TRACKER)
+            .map(
+              (link) =>
+                selectEnvironmentQueryData(
+                  get(
+                    issueEnvironment.detail(
+                      { environmentId, input: linkedIssueRef(link) },
+                      "sidebar",
+                    ),
                   ),
-                ),
-              )?.state,
-          );
+                )?.state,
+            );
           const open = states.find((state) => state?.category === "open");
           if (open !== undefined) return open;
           if (states.includes(undefined)) return null;

@@ -1,4 +1,11 @@
-import { issueLinkPresentation, ROOM_TRACKER, threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@t3tools/contracts";
+import {
+  issueLinkPresentation,
+  roomIssueTarget,
+  ROOM_TRACKER,
+  threadIssueKeyOf,
+  type ScopedThreadRef,
+  type ThreadIssueLink,
+} from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
@@ -45,10 +52,10 @@ function LinkedIssueRow({
   const fallback = issueLinkPresentation(link);
   // The thread is governed by its separate T3 session. Only the Room detail panel
   // can present the reader's grant-scoped title.
-  const title = link.tracker === ROOM_TRACKER ? fallback.title : detail?.title ?? link.title;
+  const title = link.tracker === ROOM_TRACKER ? fallback.title : (detail?.title ?? link.title);
   const displayKey = fallback.displayKey;
   const anchorProps = {
-    href: link.tracker === ROOM_TRACKER ? detail?.url : link.url,
+    href: link.tracker === ROOM_TRACKER ? roomIssueTarget(link) : link.url,
     target: "_blank",
     rel: "noopener noreferrer",
     "aria-label": gt("Issue {key}: {title}", { key: displayKey, title }),

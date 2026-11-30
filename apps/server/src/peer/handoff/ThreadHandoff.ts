@@ -124,13 +124,22 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const hasRoomHistory = (id: ThreadId) => projections.hasRoomPrivateHistory(id).pipe(
-    Effect.mapError(() => new ThreadHandoffError({ reason: "refused", message: "Could not verify thread transfer permissions." })),
-  );
+  const hasRoomHistory = (id: ThreadId) =>
+    projections.hasRoomPrivateHistory(id).pipe(
+      Effect.mapError(
+        () =>
+          new ThreadHandoffError({
+            reason: "refused",
+            message: "Could not verify thread transfer permissions.",
+          }),
+      ),
+    );
   const requirePortable = Effect.fn("ThreadHandoff.requirePortable")(function* (id: ThreadId) {
-    if (yield* hasRoomHistory(id)) return yield* new ThreadHandoffError({
-      reason: "refused", message: ROOM_HANDOFF_REFUSAL,
-    });
+    if (yield* hasRoomHistory(id))
+      return yield* new ThreadHandoffError({
+        reason: "refused",
+        message: ROOM_HANDOFF_REFUSAL,
+      });
   });
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
@@ -373,8 +382,11 @@ const make = Effect.gen(function* () {
     const result = yield* Effect.gen(function* () {
       yield* requirePortable(threadId);
       const messages = yield* conversation(threadId);
-      if (messages.some(message => containsRoomHostContext(message.text)) ||
-          (handoff.continuationPrompt !== undefined && containsRoomHostContext(handoff.continuationPrompt))) {
+      if (
+        messages.some((message) => containsRoomHostContext(message.text)) ||
+        (handoff.continuationPrompt !== undefined &&
+          containsRoomHostContext(handoff.continuationPrompt))
+      ) {
         return yield* new ThreadHandoffError({ reason: "refused", message: ROOM_HANDOFF_REFUSAL });
       }
       const projectId = yield* remoteProject(
@@ -545,7 +557,8 @@ const make = Effect.gen(function* () {
         (link) =>
           Effect.gen(function* () {
             const destination = { environmentId: link.environmentId, label: link.label };
-            if (privateRoom) return { ...destination, projectId: null, reason: ROOM_HANDOFF_REFUSAL };
+            if (privateRoom)
+              return { ...destination, projectId: null, reason: ROOM_HANDOFF_REFUSAL };
             if (link.status !== "reachable" || link.access === "read-only") {
               return {
                 ...destination,

@@ -174,11 +174,22 @@ it.effect("a Room Host transcript is refused before checkout, history, or contin
       const workspace = Effect.die("private bundle must never be applied");
       for (const payload of [
         { ...request, title: "room-ask-d2acde44-a03e-4d62-9605-6f0d4917ac27" },
-        { ...request, messages: [{ ...history[0]!, text: JSON.stringify({
-          requestMessageId: "opaque", hostInstruction: "host", goal: "private", conversation: [],
-        }) }] },
+        {
+          ...request,
+          messages: [
+            {
+              ...history[0]!,
+              text: JSON.stringify({
+                requestMessageId: "opaque",
+                hostInstruction: "host",
+                goal: "private",
+                conversation: [],
+              }),
+            },
+          ],
+        },
       ]) {
-        const refused = yield* imports.importThread({...payload, workspace}).pipe(Effect.flip);
+        const refused = yield* imports.importThread({ ...payload, workspace }).pipe(Effect.flip);
         assert.equal(refused._tag, "RoomPrivateImportError");
       }
       assert.deepEqual(yield* Ref.get(dispatched), []);

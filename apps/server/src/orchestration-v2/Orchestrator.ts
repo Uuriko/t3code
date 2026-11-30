@@ -4603,8 +4603,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
       ),
     );
-    if (command.type === "thread.issue.link" && command.tracker === ROOM_TRACKER &&
-        (thread.handoff?.state === "pending" || thread.handoff?.state === "departing" || thread.handoff?.state === "departed")) {
+    if (
+      command.type === "thread.issue.link" &&
+      command.tracker === ROOM_TRACKER &&
+      (thread.handoff?.state === "pending" ||
+        thread.handoff?.state === "departing" ||
+        thread.handoff?.state === "departed")
+    ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,

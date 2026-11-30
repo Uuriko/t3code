@@ -17,6 +17,36 @@ export function issueLinkPresentation(link: {
   return { url: link.url, displayKey: link.displayKey, title: link.title };
 }
 
+/** A native link can open the Hub without moving the current session's title or body. */
+export function roomIssueTarget(link: { host: string; scope: string; key: string }) {
+  try {
+    const url = new URL("https://" + link.host);
+    // A tracker host is a bare authority. Do not promote paths or embedded userinfo to links.
+    if (
+      url.host !== link.host ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash
+    ) {
+      return "about:blank";
+    }
+    if (
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+      url.hostname.endsWith(".localhost")
+    ) {
+      url.protocol = "http:";
+    }
+    url.pathname = "/room-ask.html";
+    url.searchParams.set("room", link.scope);
+    url.hash = "#pr-record/message/" + encodeURIComponent(link.key);
+    return url.href;
+  } catch {
+    return "about:blank";
+  }
+}
+
 /** Room's Host runner reserves this exact launch label before executing an Ask. */
 export function roomHostTitle(title: string) {
   return /^room-ask-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(title);
@@ -26,9 +56,13 @@ export function containsRoomHostContext(text: string) {
   if (!text.includes('"requestMessageId"') || !text.includes('"hostInstruction"')) return false;
   try {
     const value = JSON.parse(text);
-    return value !== null && typeof value.requestMessageId === "string" &&
-      typeof value.hostInstruction === "string" && Array.isArray(value.conversation) &&
-      Object.hasOwn(value, "goal");
+    return (
+      value !== null &&
+      typeof value.requestMessageId === "string" &&
+      typeof value.hostInstruction === "string" &&
+      Array.isArray(value.conversation) &&
+      Object.hasOwn(value, "goal")
+    );
   } catch {
     return false;
   }

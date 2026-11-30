@@ -101,16 +101,22 @@ describe("continueIssuePage", () => {
 
 describe("holdIssuePages", () => {
   it("drops private Room rows while rereading older pages and on a denied continuation", () => {
-    const room = entry({key: "opaque", tracker: "room" as IssueTrackerKind, title: "Private title"});
-    const ordinary = entry({key: "public"});
+    const room = entry({
+      key: "opaque",
+      tracker: "room" as IssueTrackerKind,
+      title: "Private title",
+    });
+    const ordinary = entry({ key: "public" });
     const cursors = { "room.example commons": "next" };
-    const first = answer({entries: [ordinary], nextCursors: cursors});
-    const older = continueIssuePage(hold(first), answer({entries: [room]}), cursors);
+    const first = answer({ entries: [ordinary], nextCursors: cursors });
+    const older = continueIssuePage(hold(first), answer({ entries: [room] }), cursors);
     expect(older.entries).toContain(room);
-    const refreshed = holdIssuePages([[environmentId, answer({entries: [ordinary]})]],
-      new Map([[environmentId, older]])).get(environmentId)!;
+    const refreshed = holdIssuePages(
+      [[environmentId, answer({ entries: [ordinary] })]],
+      new Map([[environmentId, older]]),
+    ).get(environmentId)!;
     expect(refreshed.entries).toEqual([ordinary]);
-    expect(continueIssuePage(older, {failure: "denied"}).entries).toEqual([ordinary]);
+    expect(continueIssuePage(older, { failure: "denied" }).entries).toEqual([ordinary]);
   });
   it("keeps the loaded pages when a refresh after a ticket action changes the first page", () => {
     const cursors = { "github.com acme/api": "page-2" };

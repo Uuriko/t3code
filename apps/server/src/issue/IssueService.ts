@@ -644,15 +644,18 @@ const make = Effect.gen(function* () {
         input.refresh === true ? invalidateDetail(project, input.key) : Effect.void,
       ),
       Effect.flatMap((project) => {
-        const read = project.api.getIssue({
-          cwd: project.project.workspaceRoot,
-          host: project.host,
-          scope: project.scope,
-          key: input.key,
-        }).pipe(Effect.mapError(toIssueError("detail")));
-        const issue = project.tracker === ROOM_TRACKER
-          ? read
-          : Cache.get(details, new DetailRead(detailCacheKey(project, input.key), read));
+        const read = project.api
+          .getIssue({
+            cwd: project.project.workspaceRoot,
+            host: project.host,
+            scope: project.scope,
+            key: input.key,
+          })
+          .pipe(Effect.mapError(toIssueError("detail")));
+        const issue =
+          project.tracker === ROOM_TRACKER
+            ? read
+            : Cache.get(details, new DetailRead(detailCacheKey(project, input.key), read));
         return issue.pipe(Effect.map((value) => toDetail(project, value)));
       }),
     );

@@ -61,9 +61,12 @@ export class ThreadImportOtherLinkError extends Schema.TaggedError<ThreadImportO
 }
 
 export class RoomPrivateImportError extends Schema.TaggedError<RoomPrivateImportError>()(
-  "RoomPrivateImportError", {},
+  "RoomPrivateImportError",
+  {},
 ) {
-  override get message() { return ROOM_HANDOFF_REFUSAL; }
+  override get message() {
+    return ROOM_HANDOFF_REFUSAL;
+  }
 }
 
 export type ThreadImportError =
@@ -135,8 +138,11 @@ const make = Effect.gen(function* () {
   const importThread: ThreadImportService["Service"]["importThread"] = Effect.fn(
     "ThreadImportService.importThread",
   )(function* (input) {
-    if (roomHostTitle(input.title) || input.messages.some(message => containsRoomHostContext(message.text)) ||
-        (input.continuationPrompt !== undefined && containsRoomHostContext(input.continuationPrompt))) {
+    if (
+      roomHostTitle(input.title) ||
+      input.messages.some((message) => containsRoomHostContext(message.text)) ||
+      (input.continuationPrompt !== undefined && containsRoomHostContext(input.continuationPrompt))
+    ) {
       return yield* new RoomPrivateImportError({});
     }
     const threadId = yield* importedThreadId(input.source);

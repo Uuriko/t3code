@@ -462,7 +462,8 @@ export function IssueDetailPanel({
     intervalMs: 10_000,
     key: JSON.stringify(["room-issue", environmentId, reference]),
   });
-  const detail = privateRoom && (!detailQuery.isSuccess || detailQuery.isPending) ? null : detailQuery.data;
+  const detail =
+    privateRoom && (!detailQuery.isSuccess || detailQuery.isPending) ? null : detailQuery.data;
   const canWrite = useAtomValue(issueEnvironment.comment.permissionAtom(environmentId));
   const projects = useProjects();
   const cwd =

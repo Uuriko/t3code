@@ -668,7 +668,9 @@ export interface ProjectionStoreV2Shape {
     Effect.Effect<OrchestrationV2ThreadShellSnapshot, ProjectionStoreV2Error>,
     ProjectionStoreV2Error
   >;
-  readonly hasRoomPrivateHistory: (threadId: ThreadId) => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  readonly hasRoomPrivateHistory: (
+    threadId: ThreadId,
+  ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
   readonly getThreadShell: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, ProjectionStoreV2Error>;

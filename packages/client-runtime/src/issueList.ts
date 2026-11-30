@@ -81,7 +81,11 @@ export function holdIssuePages(
         : previous.answer === answer
           ? previous
           : Object.keys(previous.depth).length > 0
-            ? { ...previous, entries: previous.entries.filter(row => row.tracker !== ROOM_TRACKER), rereading: answer }
+            ? {
+                ...previous,
+                entries: previous.entries.filter((row) => row.tracker !== ROOM_TRACKER),
+                rereading: answer,
+              }
             : freshIssuePage(answer, list),
     );
   }
@@ -149,12 +153,13 @@ export function continueIssuePage(
   next: IssueListResult | { readonly failure: string },
   asked: IssueListCursors = page.nextCursors,
 ): HeldIssuePage {
-  if ("failure" in next) return {
-    ...page,
-    entries: page.entries.filter(row => row.tracker !== ROOM_TRACKER),
-    moreFailure: next.failure,
-    moreFailed: true,
-  };
+  if ("failure" in next)
+    return {
+      ...page,
+      entries: page.entries.filter((row) => row.tracker !== ROOM_TRACKER),
+      moreFailure: next.failure,
+      moreFailed: true,
+    };
   const moreErrors = page.moreErrors.filter((more) => !more.asked.some((key) => key in asked));
   if (next.errors.length > 0) moreErrors.push({ asked: Object.keys(asked), errors: next.errors });
   return {

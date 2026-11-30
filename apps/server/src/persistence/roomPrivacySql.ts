@@ -1,6 +1,6 @@
 // The table keeps only opaque T3 thread IDs. A rename, an unlink, or history
 // trimming must not turn an already private transcript back into portable work.
-const hostTitle = "room-ask-" + [8, 4, 4, 4, 12].map(n => "[0-9a-f]".repeat(n)).join("-");
+const hostTitle = "room-ask-" + [8, 4, 4, 4, 12].map((n) => "[0-9a-f]".repeat(n)).join("-");
 function creationMatches(payload: string) {
   return `lower(json_extract(${payload}, '$.title')) GLOB '${hostTitle}'`;
 }
@@ -13,7 +13,7 @@ function scrubLinks(table: string) {
     (SELECT json_group_array(json(CASE WHEN json_extract(issue.value,'$.tracker') = 'room'
       THEN json_set(issue.value,'$.url','about:blank','$.title','Room Ask','$.displayKey','Ask')
       ELSE issue.value END)) FROM json_each(payload_json,'$.issues') AS issue)))
-    WHERE json_type(payload_json,'$.issues') = 'array' AND ${hasRoomLink("payload_json")}`;
+    WHERE instr(payload_json, '"issues"') > 0 AND json_type(payload_json,'$.issues') = 'array' AND ${hasRoomLink("payload_json")}`;
 }
 
 export const roomPrivacyMigration = [
