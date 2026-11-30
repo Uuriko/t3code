@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+  --bg: #202127;
+  --panel: #191a20;
+  --text: #eeedf1;
+  --muted: #aaaab7;
+  --line: #393b45;
+  --blue: #a9b9ff;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(42rem, calc(100% - 2rem));
+  margin: clamp(1rem, 9vh, 5rem) auto;
+}
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  padding: clamp(1rem, 4vw, 2.25rem);
+}
+h1 {
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  margin: 0.5rem 0 1.5rem;
+}
+form,
+dl {
+  display: grid;
+  gap: 0.75rem;
+}
+dl {
+  grid-template-columns: max-content minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+input,
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  padding: 0.6rem 0.8rem;
+}
+button {
+  cursor: pointer;
+}
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+a {
+  color: var(--blue);
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.ask-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+main:has(.decision-work) { width: min(70rem, calc(100% - 2rem)); }
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.reviews article, .decision-work fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .5rem; padding: 1rem; }
+.decision-work pre, .decision-work code { overflow-wrap: anywhere; white-space: pre-wrap; }
+.decision-work pre { background: var(--bg); padding: .75rem; }
+.decision-work figure { margin: 1rem 0; }
+.decision-work fieldset { display: grid; gap: 1rem; }
+.decision-work textarea { display: block; box-sizing: border-box; width: 100%; min-height: 4rem; color: var(--text); background: var(--bg); font: inherit; }
