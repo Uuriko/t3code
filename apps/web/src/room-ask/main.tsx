@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { askViewUrl, parseRoomAskLink, supportsRoomDestination } from "./link";
+import { askViewUrl, parseRoomAskLink, parseWorkLink, workUrl, supportsRoomDestination } from "./link";
+import { roomBrowserSession } from "./session";
+import { WorkDecisions } from "./work-decisions";
 import "./style.css";
 
 type Selection = NonNullable<ReturnType<typeof parseRoomAskLink>>;
@@ -39,9 +41,11 @@ function OpenAsk() {
   function open(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = event.currentTarget.querySelector("input");
-    const link = parseRoomAskLink(input?.value.trim() ?? "");
-    if (!link) return setError("Enter a Room link to the original Ask.");
-    const target = askViewUrl(link);
+    const raw = input?.value.trim() ?? "";
+    const work = parseWorkLink(raw);
+    const link = parseRoomAskLink(raw);
+    if (!link && !work) return setError("Enter a Room link to the original Ask.");
+    const target = work ? workUrl(work, work.decision) : askViewUrl(link!);
     if (!supportsRoomDestination(new URL(location.href), target))
       return setError(
         "Use a separate hostname for the launcher, or open this Ask directly on the Room.",
@@ -83,32 +87,8 @@ function SelectedAsk({ selection }: { selection: Selection }) {
       }).toString();
       if (origin !== location.origin)
         throw new Error("Open this Ask on its Room.");
-      const options: RequestInit = {
-        credentials: "same-origin",
-        redirect: "error",
-        cache: "no-store",
-        signal: controller.signal,
-      };
-      const unavailable = "This Ask is unavailable to this session. Open it in Room to check access.";
-      let useAccount = Boolean(selection.account);
-      if (!useAccount) {
-        const session = await fetch("/api/session", options);
-        if (!session.ok && ![401, 403].includes(session.status))
-          throw new Error("Room could not verify this session.");
-        useAccount = !session.ok || (await session.json()).roomId !== room;
-      }
-      if (useAccount) {
-        const response = await fetch("/api/account-session", options);
-        if (!response.ok) throw new Error(unavailable);
-        const account = await response.json();
-        if (!account.authenticated || !account.account?.id || !account.sessionBinding)
-          throw new Error(unavailable);
-        options.headers = {
-          "X-Project-Room-Auth": "account",
-          "X-Session-Binding": account.sessionBinding,
-        };
-      }
-      const res = await fetch(url, options);
+      const session = await roomBrowserSession(selection, controller.signal);
+      const res = await session.request(url);
       if ([401, 403, 404].includes(res.status))
         throw new Error(
           "This Ask is unavailable to this session. Open it in Room to check access.",
@@ -147,6 +127,7 @@ function SelectedAsk({ selection }: { selection: Selection }) {
     <section>
       <nav>
         <a href={askViewUrl(selection, true).href}>Open in Room</a>
+        <a href={workUrl(selection).href}>Work</a>
         <button
           type="button"
           onClick={() => refresh((previous) => previous + 1)}
@@ -197,8 +178,9 @@ function SelectedAsk({ selection }: { selection: Selection }) {
 const root = createRoot(document.getElementById("room-ask")!);
 function render() {
   const link = parseRoomAskLink(location.href);
+  const work = parseWorkLink(location.href);
   root.render(
-    link ? <SelectedAsk key={location.href} selection={link} /> : <OpenAsk />,
+    work ? <WorkDecisions key={location.href} scope={work} /> : link ? <SelectedAsk key={location.href} selection={link} /> : <OpenAsk />,
   );
 }
 document.addEventListener("visibilitychange", () => {

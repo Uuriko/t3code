@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  askViewUrl,
+  askViewUrl, parseWorkLink, workUrl,
   parseRoomAskLink,
   supportsRoomDestination,
 } from "../../apps/web/src/room-ask/link.ts";
@@ -53,4 +53,15 @@ test("cookie isolation requires the same trusted origin or distinct hostnames", 
   assert(
     !supportsRoomDestination(launcher, new URL("http://host.example.:4443")),
   );
+});
+
+test("Work and legacy Needs-you links select distinct lists and share one decision URL", () => {
+  const scope = { origin: "https://room.example", room: "commons", account: true };
+  const work = workUrl(scope);
+  const needs = workUrl({ ...scope, needsYou: true });
+  assert.equal(parseWorkLink(work.href).needsYou, false);
+  assert.equal(parseWorkLink(needs.href).needsYou, true);
+  assert.equal(workUrl(parseWorkLink(needs.href), "decision-1").href, workUrl(scope, "decision-1").href);
+  assert.equal(parseWorkLink(needs.href + "&needsYou=1"), null);
+  assert.equal(parseWorkLink(needs.href + "&token=private"), null);
 });

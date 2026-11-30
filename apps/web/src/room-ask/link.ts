@@ -47,3 +47,30 @@ export function supportsRoomDestination(launcher: URL, destination: URL) {
       destination.hostname.replace(/\.$/, "")
   );
 }
+
+export function parseWorkLink(raw: string) {
+  try {
+    const url = new URL(raw);
+    const keys = ["room", "decision", "needsYou", "account"];
+    const params = url.searchParams;
+    const needsYou = params.has("needsYou");
+    if (url.hash || (needsYou && params.get("needsYou") !== "1") ||
+        [...params.keys()].some(key => !keys.includes(key) || params.getAll(key).length !== 1)) return null;
+    const decision = params.get("decision");
+    if (decision !== null && !id.test(decision)) return null;
+    params.delete("decision");
+    params.delete("needsYou");
+    url.hash = "#pr-record/message/" + (decision ?? "work");
+    const scope = parseRoomAskLink(url.href);
+    return scope && { origin: scope.origin, room: scope.room, account: scope.account, decision, needsYou };
+  } catch { return null; }
+}
+
+export function workUrl(scope: { origin: string; room: string; account?: boolean; needsYou?: boolean }, decision?: string | null) {
+  const url = new URL("/room-ask.html", scope.origin);
+  url.searchParams.set("room", scope.room);
+  if (scope.needsYou && !decision) url.searchParams.set("needsYou", "1");
+  if (scope.account) url.searchParams.set("account", "1");
+  if (decision) url.searchParams.set("decision", decision);
+  return url;
+}
