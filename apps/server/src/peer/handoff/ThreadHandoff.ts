@@ -275,34 +275,43 @@ const make = Effect.gen(function* () {
         recentMessageLimit: 2_000,
       })
       .pipe(
-        Effect.map((records) => {
-          const messages: Array<OrchestratorMcpImportedMessage> = [];
-          let bytes = 0;
-          for (const message of records.messages.toReversed()) {
-            if (
-              message.streaming ||
-              message.notification !== undefined ||
-              message.delegatedCompletion !== undefined ||
-              message.text.trim() === ""
-            )
-              continue;
-            const imported = {
-              role: message.role === "user" ? ("user" as const) : ("assistant" as const),
-              text: message.text.slice(0, 200_000),
-              createdAt: DateTime.formatIso(message.createdAt),
-            };
-            bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
-            if (bytes > 4 * 1024 * 1024) break;
-            messages.push(imported);
-          }
-          return messages.reverse();
-        }),
         Effect.mapError(
           () =>
             new ThreadHandoffError({
               reason: "failed",
               message: "The conversation could not be read.",
             }),
+        ),
+        Effect.flatMap((records) =>
+          Effect.gen(function* () {
+            const messages: Array<OrchestratorMcpImportedMessage> = [];
+            let bytes = 0;
+            for (const message of records.messages.toReversed()) {
+              if (
+                message.streaming ||
+                message.notification !== undefined ||
+                message.delegatedCompletion !== undefined ||
+                message.text.trim() === ""
+              )
+                continue;
+              // Classify intact source text: truncating a typed receipt first
+              // can leave its private excerpts in syntactically incomplete JSON.
+              if (containsRoomHostContext(message.text))
+                return yield* new ThreadHandoffError({
+                  reason: "refused",
+                  message: ROOM_HANDOFF_REFUSAL,
+                });
+              const imported = {
+                role: message.role === "user" ? ("user" as const) : ("assistant" as const),
+                text: message.text.slice(0, 200_000),
+                createdAt: DateTime.formatIso(message.createdAt),
+              };
+              bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
+              if (bytes > 4 * 1024 * 1024) break;
+              messages.push(imported);
+            }
+            return messages.reverse();
+          }),
         ),
       );
 
@@ -383,9 +392,8 @@ const make = Effect.gen(function* () {
       yield* requirePortable(threadId);
       const messages = yield* conversation(threadId);
       if (
-        messages.some((message) => containsRoomHostContext(message.text)) ||
-        (handoff.continuationPrompt !== undefined &&
-          containsRoomHostContext(handoff.continuationPrompt))
+        handoff.continuationPrompt !== undefined &&
+        containsRoomHostContext(handoff.continuationPrompt)
       ) {
         return yield* new ThreadHandoffError({ reason: "refused", message: ROOM_HANDOFF_REFUSAL });
       }
@@ -668,6 +676,9 @@ const make = Effect.gen(function* () {
       }
       const threadId = scope.thread.threadId;
       yield* requirePortable(threadId);
+      if (input.continuationPrompt && containsRoomHostContext(input.continuationPrompt)) {
+        return yield* new ThreadHandoffError({ reason: "refused", message: ROOM_HANDOFF_REFUSAL });
+      }
       const records = yield* threads
         .getThreadRecords(threadId, ["runs"], { messageRoles: [] })
         .pipe(Effect.mapError(notFound));

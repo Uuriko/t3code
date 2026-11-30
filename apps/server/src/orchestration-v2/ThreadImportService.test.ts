@@ -172,7 +172,27 @@ it.effect("a Room Host transcript is refused before checkout, history, or contin
     yield* Effect.gen(function* () {
       const imports = yield* ThreadImportService.ThreadImportService;
       const workspace = Effect.die("private bundle must never be applied");
+      const receipt = {
+        view: "catch_up",
+        roomId: "test-room",
+        requestMessageId: "ask",
+        text: "<observed-message>PRIVATE</observed-message>",
+        fullRead: {
+          tool: "room_read_request",
+          arguments: { requestMessageId: "ask", view: "full" },
+        },
+      };
       for (const payload of [
+        {
+          ...request,
+          messages: [{ ...history[0]!, text: JSON.stringify({ structuredContent: receipt }) }],
+        },
+        {
+          ...request,
+          continuationPrompt: JSON.stringify({
+            content: [{ type: "text", text: JSON.stringify(receipt) }],
+          }),
+        },
         { ...request, title: "room-ask-d2acde44-a03e-4d62-9605-6f0d4917ac27" },
         {
           ...request,

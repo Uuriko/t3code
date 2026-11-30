@@ -52,18 +52,71 @@ export function roomHostTitle(title: string) {
   return /^room-ask-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(title);
 }
 
-export function containsRoomHostContext(text: string) {
-  if (!text.includes('"requestMessageId"') || !text.includes('"hostInstruction"')) return false;
-  try {
-    const value = JSON.parse(text);
-    return (
-      value !== null &&
-      typeof value.requestMessageId === "string" &&
-      typeof value.hostInstruction === "string" &&
-      Array.isArray(value.conversation) &&
-      Object.hasOwn(value, "goal")
-    );
-  } catch {
-    return false;
+// MCP text blocks and a copied JSON receipt can also be embedded in prose.
+// Visit balanced JSON object spans once, respecting escaped braces in excerpts.
+function* embeddedObjects(text: string) {
+  let depth = 0,
+    start = 0,
+    quoted = false,
+    escaped = false;
+  for (let index = 0; index < text.length; index++) {
+    const c = text[index];
+    if (depth && quoted) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+    } else if (c === "{") {
+      if (depth === 0) start = index;
+      depth++;
+    } else if (depth && c === '"') quoted = true;
+    else if (depth && c === "}" && --depth === 0) {
+      const candidate = text.slice(start, index + 1);
+      if (candidate.includes("requestMessageId")) {
+        try {
+          yield JSON.parse(candidate);
+        } catch {
+          /* Plain prose can include braces. */
+        }
+      }
+    }
   }
+}
+
+// Recognize Room-published envelopes, including the two MCP result encodings.
+// Ordinary JSON, and other tools with a view named catch_up, remain portable.
+export function containsRoomHostContext(text: string): boolean {
+  if (!text.includes("requestMessageId")) return false;
+  const stack: unknown[] = [text];
+  while (stack.length) {
+    const value = stack.pop();
+    if (typeof value === "string") {
+      if (value.includes("requestMessageId"))
+        for (const object of embeddedObjects(value)) stack.push(object);
+      continue;
+    }
+    if (value === null || typeof value !== "object") continue;
+    const row = value as Record<string, unknown>;
+    if (typeof row.requestMessageId === "string") {
+      if (
+        typeof row.hostInstruction === "string" &&
+        Array.isArray(row.conversation) &&
+        Object.hasOwn(row, "goal")
+      )
+        return true;
+      const pointer = row.fullRead as
+        | { tool?: unknown; arguments?: { requestMessageId?: unknown; view?: unknown } }
+        | undefined;
+      if (
+        row.view === "catch_up" &&
+        typeof row.roomId === "string" &&
+        typeof row.text === "string" &&
+        pointer?.tool === "room_read_request" &&
+        pointer.arguments?.requestMessageId === row.requestMessageId &&
+        pointer.arguments?.view === "full"
+      )
+        return true;
+    }
+    for (const child of Object.values(row)) stack.push(child);
+  }
+  return false;
 }

@@ -3,6 +3,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
+  EventId,
+  TurnItemId,
   EnvironmentId,
   linkOriginIsFenced,
   IssueTrackerKind,
@@ -370,6 +372,8 @@ const makeLaptop = (
       links: Context.get(linking, PeerLinks.PeerLinks),
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       threads: Context.get(core, ThreadManagement.ThreadManagementService),
+      projections: Context.get(core, ProjectionStore.ProjectionStoreV2),
+      events: Context.get(core, EventStore.EventStoreV2),
       handoff: Context.get(here, ThreadHandoff.ThreadHandoff),
     };
   });
@@ -496,6 +500,99 @@ it.live("unlinking a private Ask still refuses handoff before the other Host rec
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
+it.live.each(["tool only", "copied message", "continuation"])(
+  "catch-up tool receipts leave the Host only as an original Room read (%s)",
+  (mode) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, yield* Ref.make<ReadonlyArray<CapturedTurn>>([]));
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        const source = yield* a.orchestrator.getThreadProjection(threadId);
+        const base = source.turnItems[0]!;
+        const receipt = {
+          view: "catch_up",
+          roomId: "fixture",
+          requestMessageId: "ask",
+          text: "<observed-message>PRIVATE_CATCH_UP</observed-message>",
+          fullRead: {
+            tool: "room_read_request",
+            arguments: { requestMessageId: "ask", view: "full" },
+          },
+        };
+        const event = {
+          id: EventId.make("event:catch-up"),
+          threadId,
+          type: "turn-item.updated" as const,
+          occurredAt: base.updatedAt,
+          payload: {
+            ...base,
+            id: TurnItemId.make("tool:catch-up"),
+            ordinal: 1234,
+            type: "dynamic_tool" as const,
+            status: "completed" as const,
+            toolName: "project_room.room_read_request",
+            input: { requestMessageId: "ask", view: "catch_up" },
+            output: { structuredContent: receipt },
+          },
+        };
+        yield* a.events.append({ events: [event] });
+        yield* a.projections.apply(event);
+        if (mode === "copied message") {
+          yield* a.orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("command:copied"),
+            threadId,
+            messageId: MessageId.make("message:copied"),
+            text: JSON.stringify({ structuredContent: receipt }),
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+          });
+          yield* idle(a.orchestrator, threadId);
+        }
+        if (mode === "continuation") {
+          const proposed = a.handoff.propose(
+            {
+              environmentId: laptop.environmentId,
+              requestNamespace: "test",
+              thread: {
+                threadId,
+                providerSessionId: "session",
+                providerInstanceId: modelSelection.instanceId,
+              },
+              client: undefined,
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
+            },
+            { environmentId: box.environmentId, continuationPrompt: JSON.stringify(receipt) },
+          );
+          expect((yield* proposed.pipe(Effect.flip)).reason).toBe("refused");
+          expect(yield* Ref.get(turns)).toEqual([]);
+          return;
+        }
+        const move = a.handoff.start({ threadId, environmentId: box.environmentId });
+        if (mode !== "tool only") {
+          expect((yield* move.pipe(Effect.flip)).reason).toBe("refused");
+          expect(yield* Ref.get(turns)).toEqual([]);
+          return;
+        }
+        yield* move;
+        const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+        expect(moved?.state).toBe("departed");
+        if (moved?.state !== "departed") return;
+        const there = yield* b.orchestrator.getThreadProjection(moved.threadId);
+        expect(JSON.stringify(there)).not.toContain("PRIVATE_CATCH_UP");
+        expect(JSON.stringify(yield* Ref.get(turns))).not.toContain("PRIVATE_CATCH_UP");
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
 it.live.each([0, 2])(
   "a thread moves with its conversation and work after %i lost import replies",
   (lost) =>

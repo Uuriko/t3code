@@ -131,3 +131,30 @@ test("a later rename, unlink, fork or reload cannot erase the Room transfer fenc
     db.close();
   }
 });
+
+test("recognizes a copied structured catch-up receipt in ordinary message and continuation encodings", () => {
+  const receipt = {
+    view: "catch_up",
+    roomId: "commons",
+    requestMessageId: "ask",
+    text: "<observed-message>fixture</observed-message>",
+    fullRead: { tool: "room_read_request", arguments: { requestMessageId: "ask", view: "full" } },
+  };
+  for (const encoded of [
+    receipt,
+    { structuredContent: receipt },
+    { content: [{ type: "text", text: JSON.stringify(receipt) }] },
+  ]) {
+    assert.ok(containsRoomHostContext(JSON.stringify(encoded)));
+    assert.ok(containsRoomHostContext("Receipt " + JSON.stringify(encoded) + " was returned."));
+    assert.ok(
+      containsRoomHostContext(
+        "Attached receipt:\n```json\n" + JSON.stringify(encoded) + "\n```\nEnd.",
+      ),
+    );
+  }
+  assert.equal(
+    containsRoomHostContext(JSON.stringify({ ...receipt, fullRead: { tool: "ordinary_tool" } })),
+    false,
+  );
+});
